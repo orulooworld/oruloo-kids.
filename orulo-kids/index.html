@@ -1,19 +1,67 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=./orulo-kids/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#FDF1DE">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ORULOO KIDS">
   <title>ORULOO KIDS</title>
-  <script>
-    window.location.replace("./orulo-kids/");
-  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/learn.css">
+  <link rel="stylesheet" href="css/games.css">
 </head>
 <body>
-  <p>Membuka ORULOO KIDS...</p>
-  <p>
-    Jika tidak otomatis terbuka,
-    <a href="./orulo-kids/">ketuk di sini</a>.
-  </p>
+  <!-- Shared gradient definitions for all illustrations (filled by js/art/kit.js). Must not be display:none. -->
+  <svg id="art-defs" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs></defs></svg>
+  <main id="app" class="app" data-anim="on"></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Load order matters: content → core → art → learning data → UI → screens → games → boot -->
+  <script src="js/content.js"></script>
+  <script src="assets/audio/manifest.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/i18n.js"></script>
+  <script src="js/core/audio.js"></script>
+  <script src="js/core/sfx.js"></script>
+  <script src="js/core/feedback.js"></script>
+  <script src="js/core/icons.js"></script>
+  <script src="js/core/util.js"></script>
+  <script src="js/core/router.js"></script>
+  <script src="js/core/lumi.js"></script>
+  <script src="js/core/games.js"></script>
+
+  <script src="js/art/kit.js"></script>
+  <script src="js/art/animals.js"></script>
+  <script src="js/art/fruits.js"></script>
+  <script src="js/art/vehicles.js"></script>
+  <script src="js/art/objects.js"></script>
+  <script src="js/art/misc.js"></script>
+  <script src="js/art/games-art.js"></script>
+
+  <script src="js/core/learning.js"></script>
+  <script src="js/data/colors-shapes.js"></script>
+  <script src="js/data/animals.js"></script>
+  <script src="js/data/fruits.js"></script>
+  <script src="js/data/numbers-letters.js"></script>
+  <script src="js/data/vehicles-objects.js"></script>
+  <script src="js/core/learn-ui.js"></script>
+
+  <script src="js/screens/onboarding.js"></script>
+  <script src="js/screens/play.js"></script>
+  <script src="js/screens/worlds.js"></script>
+  <script src="js/screens/parent.js"></script>
+  <script src="js/screens/library.js"></script>
+
+  <script src="js/games/engine.js"></script>
+  <script src="js/games/engine-extra.js"></script>
+  <script src="js/games/activities.js"></script>
+  <script src="js/games/library.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>
