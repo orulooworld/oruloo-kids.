@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>ORULOO art sheet</title>
+<style>body{font-family:sans-serif;background:#FDF1DE;margin:12px}.g{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.c{background:#fff;border-radius:14px;padding:4px;text-align:center;font-size:10px;color:#35205E}.c svg{width:100%;height:auto}</style></head>
+<body><svg id="art-defs" style="position:absolute;width:0;height:0"><defs></defs></svg><div class="g" id="g"></div>
+<script>window.ORULOO={};</script>
+<script src="../js/art/kit.js"></script>
+<script src="../js/art/animals.js"></script>
+<script src="../js/art/fruits.js" onerror="0"></script>
+<script src="../js/art/vehicles.js" onerror="0"></script>
+<script src="../js/art/objects.js" onerror="0"></script>
+<script src="../js/art/misc.js" onerror="0"></script>
+<script>
+var q=new URLSearchParams(location.search).get('p')||'';
+var ids=ORULOO.art.ids().filter(function(i){return i.indexOf(q)===0;});
+var extra=(new URLSearchParams(location.search).get('x')||'').split(',').filter(Boolean);
+document.getElementById('g').innerHTML=ids.concat(extra).map(function(i){return '<div class="c">'+ORULOO.art.svg(i)+i+'</div>';}).join('');
+</script></body></html>
