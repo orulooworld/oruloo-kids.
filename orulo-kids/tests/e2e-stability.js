@@ -147,6 +147,58 @@ async function testStore(browser) {
     await page.context().close();
   }
 
+  // F1: a "__proto__" key must not change the state's prototype or smuggle in unvalidated values.
+  {
+    const raw = '{"__proto__":{"difficulty":"evil","lang":"fr"},"lang":"en","stars":3,"badges":["hello","explore_animals","game_g-memory_1"],' +
+      '"difficulty":1,"lastWorld":"fruits","profile":{"name":"Sari","avatar":"a2","age":"4-5","__proto__":{"age":"9-9"}},' +
+      '"progress":{"__proto__":{"plays":99,"levels":[0]},"g-memory":{"plays":3,"levels":[1],"last":"2026-12-01T00:00:00.000Z","__proto__":{"plays":-1}}}}';
+    const page = await open(browser, raw);
+    const r = await page.evaluate(() => {
+      const s = ORULOO.store.get();
+      const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+      const plain = (o) => Object.getPrototypeOf(o) === Object.prototype;
+      return {
+        prototypesIntact: plain(s) && plain(s.profile) && plain(s.progress) && plain(s.progress['g-memory']),
+        inheritedEvil: ['difficulty', 'lang'].filter((k) => !own(s, k) && s[k] !== undefined),
+        difficulty: s.difficulty, lang: s.lang, stars: s.stars, badges: s.badges, lastWorld: s.lastWorld,
+        profile: s.profile, progressKeys: Object.keys(s.progress), memory: s.progress['g-memory'], inheritedPlays: s.progress.plays,
+        repairs: ORULOO.store.repairs(),
+      };
+    });
+    check(r.prototypesIntact && !r.inheritedEvil.length && r.inheritedPlays === undefined,
+      'store: "__proto__" payload cannot change prototypes or inject difficulty:"evil"', JSON.stringify(r));
+    check(r.difficulty === 1 && r.lang === 'en' && r.stars === 3 && JSON.stringify(r.badges) === '["hello","explore_animals","game_g-memory_1"]' &&
+      r.lastWorld === 'fruits' && JSON.stringify(r.profile) === '{"name":"Sari","avatar":"a2","age":"4-5"}' &&
+      JSON.stringify(r.progressKeys) === '["g-memory"]' && r.memory.plays === 3 && JSON.stringify(r.memory.levels) === '[1]' && r.memory.last === '2026-12-01T00:00:00.000Z',
+      'store: "__proto__" payload — valid profile, badges, stars, progress and difficulty are kept', JSON.stringify(r));
+    const backup = await page.evaluate((k) => localStorage.getItem(k), RECOVERY_KEY);
+    check(r.repairs.length > 0 && !!backup && JSON.parse(backup).raw === raw, 'store: "__proto__" payload — reported as repaired, original kept in recovery key');
+    // The library uses the validated difficulty (level 1), not an inherited value.
+    await page.evaluate(() => ORULOO.router.go('game', 'g-memory'));
+    await page.waitForTimeout(200);
+    const chosen = await page.evaluate(() => { const on = document.querySelector('.diff-chip.on'); return on ? on.dataset.l : null; });
+    check(chosen === '1', 'store: "__proto__" payload — games start at the validated difficulty', chosen);
+    await page.evaluate(() => ORULOO.store.save());
+    const saved = await page.evaluate((k) => localStorage.getItem(k), KEY);
+    check(!/__proto__|evil|"fr"/.test(saved), 'store: "__proto__" payload — saved data is clean', saved);
+    check(!page.errors.length, 'store: "__proto__" payload — no errors', page.errors.join(' | '));
+    await page.context().close();
+
+    // Without an own difficulty, an inherited "evil" would be the value the games read.
+    const bare = await open(browser, '{"__proto__":{"difficulty":"evil"},"profile":{"name":"Sari","avatar":"a2","age":"4-5"},"badges":["hello"],"stars":1}');
+    const b = await bare.evaluate(() => {
+      const s = ORULOO.store.get();
+      return { difficulty: s.difficulty, inherits: 'difficulty' in s && !Object.prototype.hasOwnProperty.call(s, 'difficulty'), profile: s.profile, stars: s.stars };
+    });
+    await bare.evaluate(() => ORULOO.router.go('game', 'g-memory'));
+    await bare.waitForTimeout(200);
+    const lvl = await bare.evaluate(() => { const on = document.querySelector('.diff-chip.on'); return on ? on.dataset.l : null; });
+    check(b.difficulty === undefined && !b.inherits && lvl === '2' && b.profile.age === '4-5' && b.stars === 1,
+      'store: "__proto__" payload — difficulty "evil" is not injected (games use the age default)', JSON.stringify(Object.assign(b, { lvl })));
+    check(!bare.errors.length, 'store: "__proto__" payload (no own difficulty) — no errors', bare.errors.join(' | '));
+    await bare.context().close();
+  }
+
   // Legacy data (saved before schemaVersion existed) must load unchanged, plus the version.
   const legacy = { lang: 'en', bilingual: true, volume: 'high', narration: false, sfx: true, stars: 5, difficulty: 'auto',
     badges: ['hello', 'explore_animals', 'act_a-find', 'game_g-memory_0', 'game_g-memory_1'], lastWorld: 'fruits',

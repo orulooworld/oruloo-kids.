@@ -26,6 +26,10 @@
   var DEFAULT_AVATAR = 'a1';
   var NAME_MAX = 16;
   var DIFFICULTIES = [0, 1, 2];
+  // JSON.parse turns "__proto__" into an ordinary key, but assigning it (obj[k] = v) replaces the
+  // object's prototype, so a value such as { difficulty: 'evil' } would be inherited and skip validation.
+  // These keys are never copied; the stored data is treated as repaired (and backed up).
+  var UNSAFE_KEYS = ['__proto__', 'constructor', 'prototype'];
 
   var repairs = [];
   var state = load();
@@ -34,6 +38,17 @@
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function isPlainObject(v) { return v !== null && typeof v === 'object' && Object.prototype.toString.call(v) === '[object Object]'; }
   function isNonNegInt(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v; }
+
+  function isUnsafeKey(k) { return UNSAFE_KEYS.indexOf(k) >= 0; }
+
+  /** Copies own keys of src onto dst, skipping (and reporting) prototype-changing keys. */
+  function copyOwn(src, dst, fix, where) {
+    Object.keys(src).forEach(function (k) {
+      if (isUnsafeKey(k)) { fix(where + k); return; }
+      dst[k] = src[k];
+    });
+    return dst;
+  }
 
   // content.js loads first; fall back to built-in lists if it ever does not.
   function ageIds() {
@@ -51,8 +66,7 @@
     var name = typeof p.name === 'string' ? p.name.trim().slice(0, NAME_MAX) : '';
     // Without a name the profile cannot be shown; the child enters it again. Stars and progress are kept.
     if (!name) { fix('profile.name'); return null; }
-    var out = {};
-    Object.keys(p).forEach(function (k) { out[k] = p[k]; });
+    var out = copyOwn(p, {}, fix, 'profile.');
     if (name !== p.name) fix('profile.name');
     out.name = name;
     var avatars = avatarIds();
@@ -63,7 +77,7 @@
 
   function sanitizeBadges(b, fix) {
     if (!Array.isArray(b)) { if (b !== undefined) fix('badges'); return []; }
-    var seen = {};
+    var seen = Object.create(null); // no prototype, so "__proto__" is an ordinary key here
     var out = b.filter(function (x) {
       if (typeof x !== 'string' || !x || has(seen, x)) return false;
       seen[x] = true;
@@ -77,10 +91,10 @@
     if (!isPlainObject(p)) { if (p !== undefined) fix('progress'); return {}; }
     var out = {};
     Object.keys(p).forEach(function (id) {
+      if (isUnsafeKey(id)) { fix('progress.' + id); return; }
       var e = p[id];
       if (!isPlainObject(e)) { fix('progress.' + id); return; }
-      var r = {};
-      Object.keys(e).forEach(function (k) { r[k] = e[k]; });
+      var r = copyOwn(e, {}, fix, 'progress.' + id + '.');
       if (!isNonNegInt(e.plays)) { fix('progress.' + id + '.plays'); r.plays = 0; }
       var lv = Array.isArray(e.levels) ? e.levels.filter(function (x, i, a) { return isNonNegInt(x) && a.indexOf(x) === i; }) : [];
       if (!Array.isArray(e.levels) || lv.length !== e.levels.length) fix('progress.' + id + '.levels');
@@ -102,8 +116,11 @@
     if (!isPlainObject(src)) { if (src !== null && src !== undefined) fix('root'); src = {}; }
     var s = clone(DEFAULT);
 
-    // Unknown keys are kept untouched (forward compatibility).
-    Object.keys(src).forEach(function (k) { if (!has(DEFAULT, k) && k !== 'difficulty') s[k] = src[k]; });
+    // Unknown keys are kept untouched (forward compatibility); prototype-changing keys are dropped.
+    Object.keys(src).forEach(function (k) {
+      if (isUnsafeKey(k)) { fix(k); return; }
+      if (!has(DEFAULT, k) && k !== 'difficulty') s[k] = src[k];
+    });
 
     // Version: v0 (missing) migrates to v1 silently. A newer version is kept as is.
     var v = src.schemaVersion;
