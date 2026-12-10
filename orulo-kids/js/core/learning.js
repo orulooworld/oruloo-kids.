@@ -19,6 +19,9 @@
   var worlds = {};
   var ALL_AGES = ['1-2', '3-4', '4-5'];
 
+  // Own keys only, so names like "constructor" or "__proto__" never resolve to a world or an item.
+  function own(o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); }
+
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
   function article(word) { return /^[aeiou]/i.test(word) ? 'an' : 'a'; }
 
@@ -64,13 +67,13 @@
       worlds[worldId] = def;
       return def;
     },
-    world: function (id) { return worlds[id] || null; },
+    world: function (id) { return own(worlds, id) ? worlds[id] : null; },
     worlds: function () { return Object.keys(worlds).map(function (k) { return worlds[k]; }); },
-    item: function (worldId, id) { var w = worlds[worldId]; return w ? w.byId[id] || null : null; },
+    item: function (worldId, id) { var w = O.learning.world(worldId); return w && own(w.byId, id) ? w.byId[id] : null; },
 
     /** Items of a world for an age group, optionally limited to one subcategory. */
     items: function (worldId, opts) {
-      var w = worlds[worldId];
+      var w = O.learning.world(worldId);
       if (!w) return [];
       opts = opts || {};
       return w.items.filter(function (it) {
@@ -83,7 +86,7 @@
 
     /** Subcategories that have at least one item for this age. */
     subs: function (worldId, age) {
-      var w = worlds[worldId];
+      var w = O.learning.world(worldId);
       if (!w) return [];
       return w.subs.filter(function (s) { return O.learning.items(worldId, { sub: s.id, age: age }).length > 0; });
     },

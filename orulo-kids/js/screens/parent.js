@@ -10,8 +10,13 @@
     return '<button class="toggle' + (on ? ' on' : '') + '" data-act="toggle" data-k="' + k + '" aria-pressed="' + on + '" aria-label="' + O.esc(t(k)) + '"></button>';
   }
 
+  // Both screens need a profile (the parent area shows it); without one, start the onboarding.
+  function hasProfile() { return !!O.store.get().profile; }
+
   O.router.register('gate', {
     persist: false,
+    guard: hasProfile,
+    fallback: 'welcome',
     render: function () {
       gate = { a: 10 + Math.floor(Math.random() * 20), b: 10 + Math.floor(Math.random() * 20) };
       return '<div class="scene">' +
@@ -41,6 +46,8 @@
 
   O.router.register('parent', {
     persist: false,
+    guard: hasProfile,
+    fallback: 'welcome',
     render: function (mode) {
       var s = O.store.get();
       var p = s.profile;
