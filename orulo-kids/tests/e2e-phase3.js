@@ -2,6 +2,7 @@
  * ORULOO KIDS — Phase 3 browser tests (Mini Games Library).
  * Usage:  node tests/e2e-phase3.js [library|games|language|layout]
  *         ORULOO_URL=http://localhost:8000/index.html node tests/e2e-phase3.js
+ *         ORULOO_SEED=7 node tests/e2e-phase3.js        (Math.random seed; "random" = unseeded; default 1)
  *
  * For every game and every difficulty level: start screen, instructions, playing with real taps and
  * pointer drags, a wrong answer (gentle feedback, no game over), the hint button, completion, star reward,
@@ -9,16 +10,19 @@
  */
 const path = require('path');
 const { chromium } = require('playwright');
+const { seedFromEnv, seedRandom, puzzlePass } = require('./puzzle-steps');
 
 const ROOT = path.resolve(__dirname, '..');
 const BASE = process.env.ORULOO_URL || ('file://' + path.join(ROOT, 'index.html'));
 const results = [];
 const ok = (m) => results.push('ok: ' + m);
 const fail = (m) => results.push('FAIL: ' + m);
+const SEED = seedFromEnv(1);
 const IGNORED = ['ERR_TUNNEL_CONNECTION_FAILED', 'ERR_INTERNET_DISCONNECTED', 'ERR_NAME_NOT_RESOLVED', 'fonts.googleapis', 'fonts.gstatic'];
 
 async function newPage(browser, viewport, extra) {
   const ctx = await browser.newContext({ viewport, hasTouch: true });
+  await seedRandom(ctx, SEED); // same pieces, positions and questions on every run
   const state = Object.assign({ lang: 'id', bilingual: false, volume: 'mid', narration: false, sfx: false, stars: 0, badges: [], progress: {},
     profile: { name: 'Sari', avatar: 'a2', age: '4-5' } }, extra || {});
   await ctx.addInitScript((s) => { if (!localStorage.getItem('orulooKids.v1')) localStorage.setItem('orulooKids.v1', s); }, JSON.stringify(state));
@@ -100,37 +104,8 @@ async function playToEnd(page, seen) {
       continue;
     }
 
-    if (await page.locator('.pz-piece').count()) {                    // puzzle
-      await page.waitForSelector('.pz-area.playing', { timeout: 10000 });
-      await page.waitForTimeout(600);                                    // pieces glide into the tray
-      if (!seen.hint) { await page.click('[data-g="hint"]'); seen.hint = (await page.locator('.pz-piece.hint').count()) === 1; }
-      const pieces = await page.evaluate(() => {
-        const a = document.querySelector('.pz-area').getBoundingClientRect();
-        return document.getElementById('game-root').__pz.map((p) => ({ k: p.k, tx: a.left + p.tx + p.w / 2, ty: a.top + p.ty + p.h / 2 }));
-      });
-      for (const p of pieces) {
-        const el = page.locator('.pz-piece[data-k="' + p.k + '"]');
-        if (await el.evaluate((n) => n.classList.contains('placed'))) continue;
-        if (!seen.tap) {                                                 // tap the piece, then tap its place on the board
-          await el.evaluate((n) => n.scrollIntoView({ block: 'center' }));
-          await el.click({ position: { x: 12, y: 12 }, force: true });
-          const t = await page.evaluate((k) => { const a = document.querySelector('.pz-area').getBoundingClientRect(); const q = document.getElementById('game-root').__pz[k]; return { x: a.left + q.tx + q.w / 2, y: a.top + q.ty + q.h / 2 }; }, p.k);
-          await page.mouse.click(t.x, t.y);
-          seen.tap = await el.evaluate((n) => n.classList.contains('placed'));
-          continue;
-        }
-        if (!seen.loose) {                                               // a drop far away must not snap
-          const b = await el.boundingBox();
-          await drag(page, center(b), { x: center(b).x - 5, y: center(b).y + 40 });
-          seen.loose = !(await el.evaluate((n) => n.classList.contains('placed')));
-        }
-        const b = await el.boundingBox();
-        const t = await page.evaluate((k) => { const a = document.querySelector('.pz-area').getBoundingClientRect(); const q = document.getElementById('game-root').__pz[k]; return { x: a.left + q.tx + q.w / 2, y: a.top + q.ty + q.h / 2 }; }, p.k);
-        await drag(page, center(b), t);
-      }
-      const all = await page.locator('.pz-piece').count(), placed = await page.locator('.pz-piece.placed').count();
-      seen.snap = all === placed;
-      await page.waitForTimeout(400);
+    if (await page.locator('.pz-piece').count()) {                    // puzzle (see tests/puzzle-steps.js)
+      await puzzlePass(page, seen);
       continue;
     }
 
@@ -246,8 +221,10 @@ async function testGames(browser) {
         const again = await playToEnd(page, seen2);
         const st2 = await page.evaluate(() => ORULOO.store.get().stars);
         restarted && again && st2 === st.stars ? ok(`${g.id}: restart works, replay gives no extra star`) : fail(`${g.id}: restart/replay (${restarted}/${again}/${st2} vs ${st.stars})`);
-        await page.click('[data-g="back"]');
-        (await page.getAttribute('#app', 'data-screen')) === 'games' ? ok(`${g.id}: exit returns to the library`) : fail(`${g.id}: exit`);
+        if (await page.locator('[data-g="back"]').count()) {
+          await page.click('[data-g="back"]');
+          (await page.getAttribute('#app', 'data-screen')) === 'games' ? ok(`${g.id}: exit returns to the library`) : fail(`${g.id}: exit`);
+        } else fail(`${g.id}: exit not checked (no finish screen after replay)`); // next level starts from page.go()
       }
     }
     const summary = Object.keys(checks).map((k) => k + (checks[k] === true ? '' : '=' + checks[k])).join(', ');
@@ -332,6 +309,7 @@ async function testLayout(browser) {
     try { await suites[k](browser); } catch (e) { fail(k + ' crashed: ' + e.message.split('\n')[0]); }
   }
   await browser.close();
+  console.log('seed: ' + (SEED === null ? 'random' : SEED));
   console.log(results.join('\n'));
   const failed = results.filter((r) => r.startsWith('FAIL')).length;
   console.log(failed ? 'RESULT: ' + failed + ' FAILURE(S)' : 'RESULT: ALL PASSED');
