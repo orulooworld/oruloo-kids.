@@ -23,14 +23,17 @@
   var O = window.ORULOO;
   var games = {};
 
+  // Own keys only: ids such as "toString", "constructor" or "__proto__" (e.g. from a URL) are never games.
+  function has(id) { return typeof id === 'string' && Object.prototype.hasOwnProperty.call(games, id); }
+
   O.games = {
     register: function (game) {
       if (!game || !game.id || typeof game.mount !== 'function') throw new Error('Invalid game definition');
-      if (games[game.id]) throw new Error('Duplicate game id: ' + game.id);
+      if (has(game.id)) throw new Error('Duplicate game id: ' + game.id);
       games[game.id] = game;
       return game;
     },
-    get: function (id) { return games[id] || null; },
+    get: function (id) { return has(id) ? games[id] : null; },
     all: function () { return Object.keys(games).map(function (k) { return games[k]; }); },
     forWorld: function (worldId) {
       return Object.keys(games).map(function (k) { return games[k]; }).filter(function (g) { return g.world === worldId; });

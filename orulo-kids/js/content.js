@@ -85,7 +85,10 @@ window.ORULOO = {
       audioFiles: '{n} rekaman audio terpasang.',
       audioNone: 'Belum ada rekaman audio. Narasi memakai suara perangkat; suara kendaraan memakai efek buatan.',
       voiceIdYes: 'Suara bahasa Indonesia tersedia di perangkat ini.',
-      voiceIdNo: 'Perangkat ini belum punya suara bahasa Indonesia; narasi mungkin terdengar kurang jelas.'
+      voiceIdNo: 'Perangkat ini belum punya suara bahasa Indonesia; narasi mungkin terdengar kurang jelas.',
+      errorTitle: 'Ups, ada yang tersandung!',
+      errorBody: 'Tidak apa-apa. Yuk, kita kembali ke beranda.',
+      backHome: 'Kembali ke Beranda'
     },
     en: {
       tagline: 'Learn Together, Play Together!',
@@ -165,7 +168,10 @@ window.ORULOO = {
       audioFiles: '{n} audio recordings installed.',
       audioNone: 'No audio recordings yet. Narration uses the device voice; vehicle sounds use synthesized effects.',
       voiceIdYes: 'An Indonesian voice is available on this device.',
-      voiceIdNo: 'This device has no Indonesian voice; narration may sound unclear.'
+      voiceIdNo: 'This device has no Indonesian voice; narration may sound unclear.',
+      errorTitle: 'Oops, something tripped!',
+      errorBody: "It's okay. Let's go back home.",
+      backHome: 'Back to Home'
     }
   },
 
