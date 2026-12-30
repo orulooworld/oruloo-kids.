@@ -76,7 +76,7 @@ js/art/games-art.js        ilustrasi tambahan Phase 3 (anak hewan, makanan, area
 css/games.css              gaya Phase 3
 assets/audio/              rekaman (belum ada), manifest.js, REQUIRED.csv, README.md
 tools/                     daftar rekaman, pembuat manifest, lembar kontak ilustrasi
-tests/                     tes browser Phase 1 dan Phase 2
+tests/                     tes browser Phase 1–3, stabilitas, puzzle, dan tes visual Tahap 2
 ```
 
 ### Menambah objek belajar
@@ -101,6 +101,18 @@ node tests/e2e-phase3.js       # Phase 3 (bisa: library | games | language | lay
 ORULOO_URL=http://localhost:8000/index.html node tests/e2e-phase2.js   # lewat server lokal
 ```
 Tes Phase 2 membuka ke-170 objek, memainkan semua aktivitas sampai selesai di tiga kelompok usia, menguji seret-lepas dan telusuri huruf dengan gerakan pointer sungguhan, audio (rekaman, fallback, tanpa tumpang tindih, mute), bahasa dan mode dua bahasa, refresh browser, serta layout di iPad portrait/landscape dan HP.
+
+### Tes visual (Tahap 2)
+Tiga tes ini menjaga redesain visual: tidak ada isi yang hilang, tidak ada tata letak yang rusak, dan setiap perubahan tampilan terlihat jelas. Semuanya berjalan pada 17 layar dan 12 ukuran layar (HP 360 px sampai desktop 1920 px).
+```
+node tests/e2e-inventory.js    # 7 dunia, 170 objek, 44 aktivitas, id, gambar, nama audio, aksi tiap layar (tests/contract.json)
+node tests/e2e-responsive.js   # gulir ke samping, tombol keluar layar/tertutup, target sentuh, ukuran teks, kontras, gerak, server luar
+ORULOO_URL=http://localhost:8000/orulo-kids/index.html \
+ORULOO_BASELINE_URL=http://localhost:8001/orulo-kids/index.html node tests/e2e-visual.js   # bandingkan piksel dengan versi yang disetujui
+```
+- `e2e-visual.js` memotret setiap layar di kedua alamat lalu menulis `report.html` (baseline, sekarang, selisih merah). Alamat baseline adalah salinan `main` yang sudah disetujui, misalnya dari `git worktree add`. Gambar baseline tidak disimpan di git karena ukurannya sekitar 80 MB. `ORULOO_VISUAL_STRICT=1` membuat setiap perbedaan gagal; pakai ini bila sebuah perubahan tidak boleh menyentuh tampilan.
+- `tests/visual-known-issues.json` adalah daftar masalah tata letak yang sudah ada sekarang, sekaligus daftar target redesain. Tes hanya gagal bila muncul masalah baru. Masalah yang sudah diperbaiki dilaporkan sebagai FIXED.
+- Font web disimpan di memori selama tes berjalan, jadi baseline dan versi baru memakai berkas font yang sama. `ORULOO_OFFLINE=1` memblokir semua server luar.
 
 ## Catatan
 - Data tersimpan di localStorage perangkat. Belum ada akun atau sinkronisasi.
